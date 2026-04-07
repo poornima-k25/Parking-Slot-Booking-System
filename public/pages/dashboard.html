@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard — ParkEase</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+<div class="layout">
+  <!-- Sidebar -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-logo">
+      <div class="logo-icon">🅿️</div>
+      <div><h2>ParkEase</h2><span>Booking System</span></div>
+    </div>
+    <nav class="sidebar-nav" id="sidebar-nav"></nav>
+    <div class="sidebar-footer">
+      <div class="user-info">
+        <div class="avatar" id="user-avatar">U</div>
+        <div><div class="name" id="user-name"></div><div class="role" id="user-role"></div></div>
+      </div>
+      <button onclick="logout()" class="btn btn-outline w-full">🚪 Logout</button>
+    </div>
+  </aside>
+
+  <div class="main-content">
+    <header class="topbar">
+      <div class="flex items-center gap-3">
+        <button class="hamburger" onclick="document.getElementById('sidebar').classList.toggle('open')">☰</button>
+        <span class="topbar-title">Dashboard</span>
+      </div>
+    </header>
+    <main class="page-content">
+      <!-- Stats -->
+      <div class="stats-grid" id="statsGrid">
+        <div class="stat-card"><div class="stat-icon blue">🅿️</div><div class="stat-info"><div class="value" id="s-total">—</div><div class="label">Total Slots</div></div></div>
+        <div class="stat-card"><div class="stat-icon green">✅</div><div class="stat-info"><div class="value" id="s-avail" style="color:var(--success)">—</div><div class="label">Available</div></div></div>
+        <div class="stat-card"><div class="stat-icon red">🚗</div><div class="stat-info"><div class="value" id="s-occ" style="color:var(--danger)">—</div><div class="label">Occupied</div></div></div>
+        <div class="stat-card"><div class="stat-icon yellow">📋</div><div class="stat-info"><div class="value" id="s-book" style="color:var(--warning)">—</div><div class="label">My Bookings</div></div></div>
+      </div>
+
+      <div class="grid-2">
+        <!-- Recent Bookings -->
+        <div class="card">
+          <div class="card-header">
+            <h3>📋 Recent Bookings</h3>
+            <a href="/pages/bookings.html" class="btn btn-sm btn-outline">View All</a>
+          </div>
+          <div class="card-body" style="padding:0;">
+            <div class="table-wrap"><table>
+              <thead><tr><th>Slot</th><th>Vehicle</th><th>Cost</th><th>Status</th></tr></thead>
+              <tbody id="recentTable"><tr><td colspan="4" class="text-center" style="padding:24px;color:var(--text-muted);">Loading...</td></tr></tbody>
+            </table></div>
+          </div>
+        </div>
+
+        <!-- Quick Actions -->
+        <div class="card">
+          <div class="card-header"><h3>⚡ Quick Actions</h3></div>
+          <div class="card-body" style="display:flex;flex-direction:column;gap:12px;">
+            <a href="/pages/slots.html" class="btn btn-primary" style="justify-content:center;padding:14px;">🅿️ Browse & Book a Slot</a>
+            <a href="/pages/bookings.html" class="btn btn-outline" style="justify-content:center;padding:14px;">📋 My Booking History</a>
+            <div id="adminLink" class="hidden">
+              <a href="/pages/admin.html" class="btn btn-warning w-full" style="padding:14px;">⚙️ Admin Panel</a>
+            </div>
+            <div style="background:var(--bg);border-radius:10px;padding:16px;font-size:13px;color:var(--text-muted);">
+              <strong style="color:var(--text);">💡 How it works</strong><br><br>
+              1. Browse available slots<br>2. Select a slot & set your time<br>3. Confirm booking<br>4. Pay at counter
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<script src="/js/app.js"></script>
+<script>
+  if (!requireAuth()) throw '';
+  buildSidebar('dashboard');
+
+  const user = getUser();
+  if (user.role === 'admin') document.getElementById('adminLink').classList.remove('hidden');
+
+  async function loadDashboard() {
+    const [slots, bookings] = await Promise.all([
+      api('GET', '/slots'),
+      api('GET', '/bookings'),
+    ]);
+    document.getElementById('s-total').textContent = slots.length;
+    document.getElementById('s-avail').textContent = slots.filter(s => s.status === 'Available').length;
+    document.getElementById('s-occ').textContent   = slots.filter(s => s.status === 'Occupied').length;
+    document.getElementById('s-book').textContent  = bookings.filter(b => b.status === 'Active').length;
+
+    const recent = bookings.slice(0, 5);
+    document.getElementById('recentTable').innerHTML = recent.length
+      ? recent.map(b => `
+          <tr>
+            <td><strong>${b.slotId?.slotNumber || '—'}</strong></td>
+            <td>${b.vehicleNumber}</td>
+            <td>${fmtCost(b.totalCost)}</td>
+            <td><span class="badge ${b.status==='Active'?'badge-success':b.status==='Cancelled'?'badge-danger':'badge-secondary'}">${b.status}</span></td>
+          </tr>`).join('')
+      : '<tr><td colspan="4" class="text-center" style="padding:24px;color:var(--text-muted);">No bookings yet</td></tr>';
+  }
+
+  loadDashboard().catch(err => toast(err.message, 'error'));
+</script>
+</body>
+</html>

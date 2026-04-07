@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Parking Slots — ParkEase</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-logo"><div class="logo-icon">🅿️</div><div><h2>ParkEase</h2><span>Booking System</span></div></div>
+    <nav class="sidebar-nav" id="sidebar-nav"></nav>
+    <div class="sidebar-footer">
+      <div class="user-info"><div class="avatar" id="user-avatar">U</div><div><div class="name" id="user-name"></div><div class="role" id="user-role"></div></div></div>
+      <button onclick="logout()" class="btn btn-outline w-full">🚪 Logout</button>
+    </div>
+  </aside>
+
+  <div class="main-content">
+    <header class="topbar">
+      <div class="flex items-center gap-3">
+        <button class="hamburger" onclick="document.getElementById('sidebar').classList.toggle('open')">☰</button>
+        <span class="topbar-title">Parking Slots</span>
+      </div>
+      <button class="btn btn-outline btn-sm" onclick="loadSlots()">🔄 Refresh</button>
+    </header>
+    <main class="page-content">
+      <!-- Filters -->
+      <div class="card mb-6">
+        <div class="card-body" style="padding:16px 20px;">
+          <div class="search-bar">
+            <input type="text" id="searchLoc" class="form-control" placeholder="🔍 Search by location...">
+            <select id="filterType" class="form-control" style="max-width:160px;">
+              <option value="">All Types</option>
+              <option value="Car">🚗 Car</option>
+              <option value="Bike">🏍️ Bike</option>
+            </select>
+            <button class="btn btn-primary" onclick="loadSlots()">Filter</button>
+            <button class="btn btn-outline" onclick="clearFilter()">Clear</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Legend -->
+      <div class="legend mb-4">
+        <div class="legend-item"><div class="legend-dot green"></div> Available</div>
+        <div class="legend-item"><div class="legend-dot red"></div> Occupied</div>
+      </div>
+
+      <!-- Grid -->
+      <div class="card">
+        <div class="card-header"><h3>🅿️ Parking Grid</h3></div>
+        <div class="card-body">
+          <div class="parking-grid" id="parkingGrid"><p class="text-muted">Loading slots...</p></div>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- Book Modal -->
+<div class="modal-overlay" id="bookModal">
+  <div class="modal">
+    <h3>📋 Book Slot <span id="modalSlotNum"></span></h3>
+    <div id="bookMsg"></div>
+    <div class="form-group">
+      <label class="form-label">Vehicle Number *</label>
+      <input type="text" id="vehicleNum" class="form-control" placeholder="e.g. MH12AB1234" style="text-transform:uppercase;">
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Start Time *</label>
+        <input type="datetime-local" id="startTime" class="form-control">
+      </div>
+      <div class="form-group">
+        <label class="form-label">End Time *</label>
+        <input type="datetime-local" id="endTime" class="form-control">
+      </div>
+    </div>
+    <div class="cost-preview" id="costPreview">
+      <div class="cost-label">Estimated Cost</div>
+      <div class="cost-amount" id="costAmt">₹0</div>
+      <div class="cost-label" id="costDur"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-outline" onclick="closeModal('bookModal')">Cancel</button>
+      <button class="btn btn-primary" id="confirmBookBtn" onclick="confirmBooking()">✅ Confirm Booking</button>
+    </div>
+  </div>
+</div>
+
+<script src="/js/app.js"></script>
+<script>
+  if (!requireAuth()) throw '';
+  buildSidebar('slots');
+
+  let selectedSlotId = null;
+
+  async function loadSlots() {
+    const loc  = document.getElementById('searchLoc').value.trim();
+    const type = document.getElementById('filterType').value;
+    let url = '/slots?';
+    if (loc)  url += `location=${encodeURIComponent(loc)}&`;
+    if (type) url += `vehicleType=${type}`;
+
+    try {
+      const slots = await api('GET', url);
+      const grid  = document.getElementById('parkingGrid');
+      if (!slots.length) { grid.innerHTML = '<p class="text-muted">No slots found.</p>'; return; }
+
+      grid.innerHTML = slots.map(s => `
+        <div class="slot-card ${s.status.toLowerCase()}" onclick="openBookModal('${s._id}','${s.slotNumber}','${s.status}')">
+          <div class="slot-badge ${s.status.toLowerCase()}"></div>
+          <div class="slot-icon">${s.vehicleType === 'Car' ? '🚗' : '🏍️'}</div>
+          <div class="slot-num">${s.slotNumber}</div>
+          <div class="slot-meta">${s.vehicleType}</div>
+          <div class="slot-meta">${s.location}</div>
+        </div>`).join('');
+    } catch (err) { toast(err.message, 'error'); }
+  }
+
+  function clearFilter() {
+    document.getElementById('searchLoc').value = '';
+    document.getElementById('filterType').value = '';
+    loadSlots();
+  }
+
+  function openBookModal(id, num, status) {
+    if (status !== 'Available') { toast('This slot is currently ' + status, 'error'); return; }
+    selectedSlotId = id;
+    document.getElementById('modalSlotNum').textContent = num;
+    document.getElementById('bookMsg').innerHTML = '';
+    document.getElementById('vehicleNum').value = '';
+    document.getElementById('startTime').value  = '';
+    document.getElementById('endTime').value    = '';
+    document.getElementById('costPreview').style.display = 'none';
+
+    // Set min datetime to now
+    const now = new Date(); now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+    const nowStr = now.toISOString().slice(0,16);
+    document.getElementById('startTime').min = nowStr;
+    document.getElementById('endTime').min   = nowStr;
+    openModal('bookModal');
+  }
+
+  function updateCost() {
+    const s = document.getElementById('startTime').value;
+    const e = document.getElementById('endTime').value;
+    if (!s || !e) return;
+    const diff = (new Date(e) - new Date(s)) / 3600000;
+    if (diff <= 0) { document.getElementById('costPreview').style.display = 'none'; return; }
+    const cost = (diff * 50).toFixed(2);
+    document.getElementById('costAmt').textContent = '₹' + cost;
+    document.getElementById('costDur').textContent = diff.toFixed(1) + ' hrs × ₹50/hr';
+    document.getElementById('costPreview').style.display = 'block';
+  }
+
+  document.getElementById('startTime').addEventListener('change', function() {
+    document.getElementById('endTime').min = this.value;
+    updateCost();
+  });
+  document.getElementById('endTime').addEventListener('change', updateCost);
+
+  async function confirmBooking() {
+    const vehicleNumber = document.getElementById('vehicleNum').value.trim().toUpperCase();
+    const startTime     = document.getElementById('startTime').value;
+    const endTime       = document.getElementById('endTime').value;
+
+    if (!vehicleNumber || !startTime || !endTime) {
+      document.getElementById('bookMsg').innerHTML = `<div class="alert alert-danger">❌ All fields are required</div>`;
+      return;
+    }
+
+    const btn = document.getElementById('confirmBookBtn');
+    btn.disabled = true; btn.textContent = 'Booking...';
+    try {
+      await api('POST', '/bookings', { slotId: selectedSlotId, vehicleNumber, startTime, endTime });
+      closeModal('bookModal');
+      toast('Booking confirmed! 🎉', 'success');
+      loadSlots();
+    } catch (err) {
+      document.getElementById('bookMsg').innerHTML = `<div class="alert alert-danger">❌ ${err.message}</div>`;
+    } finally {
+      btn.disabled = false; btn.textContent = '✅ Confirm Booking';
+    }
+  }
+
+  loadSlots();
+</script>
+</body>
+</html>

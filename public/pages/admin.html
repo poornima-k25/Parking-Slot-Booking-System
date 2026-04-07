@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Panel — ParkEase</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-logo"><div class="logo-icon">🅿️</div><div><h2>ParkEase</h2><span>Admin Panel</span></div></div>
+    <nav class="sidebar-nav" id="sidebar-nav"></nav>
+    <div class="sidebar-footer">
+      <div class="user-info"><div class="avatar" id="user-avatar">A</div><div><div class="name" id="user-name"></div><div class="role" id="user-role"></div></div></div>
+      <button onclick="logout()" class="btn btn-outline w-full">🚪 Logout</button>
+    </div>
+  </aside>
+
+  <div class="main-content">
+    <header class="topbar">
+      <div class="flex items-center gap-3">
+        <button class="hamburger" onclick="document.getElementById('sidebar').classList.toggle('open')">☰</button>
+        <span class="topbar-title">Admin Panel</span>
+      </div>
+      <button class="btn btn-primary btn-sm" onclick="openModal('addSlotModal')">➕ Add Slot</button>
+    </header>
+    <main class="page-content">
+
+      <!-- Stats -->
+      <div class="stats-grid mb-6" id="statsGrid">
+        <div class="stat-card"><div class="stat-icon blue">🅿️</div><div class="stat-info"><div class="value" id="s-total">—</div><div class="label">Total Slots</div></div></div>
+        <div class="stat-card"><div class="stat-icon green">✅</div><div class="stat-info"><div class="value" id="s-avail" style="color:var(--success)">—</div><div class="label">Available</div></div></div>
+        <div class="stat-card"><div class="stat-icon red">🚗</div><div class="stat-info"><div class="value" id="s-occ" style="color:var(--danger)">—</div><div class="label">Occupied</div></div></div>
+        <div class="stat-card"><div class="stat-icon yellow">📋</div><div class="stat-info"><div class="value" id="s-book" style="color:var(--warning)">—</div><div class="label">Active Bookings</div></div></div>
+      </div>
+
+      <!-- Slot Management -->
+      <div class="card mb-6">
+        <div class="card-header">
+          <h3>🅿️ Slot Management</h3>
+          <div class="flex gap-2">
+            <input type="text" id="slotSearch" class="form-control" style="max-width:200px;" placeholder="Search location...">
+            <select id="slotTypeFilter" class="form-control" style="max-width:140px;">
+              <option value="">All Types</option>
+              <option value="Car">🚗 Car</option>
+              <option value="Bike">🏍️ Bike</option>
+            </select>
+            <button class="btn btn-outline btn-sm" onclick="loadSlots()">Filter</button>
+          </div>
+        </div>
+        <div class="card-body" style="padding:0;">
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Slot #</th><th>Location</th><th>Type</th><th>Status</th><th>Actions</th></tr></thead>
+              <tbody id="slotTable"><tr><td colspan="5" class="text-center" style="padding:24px;color:var(--text-muted);">Loading...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- All Bookings -->
+      <div class="card">
+        <div class="card-header"><h3>📋 All Bookings</h3></div>
+        <div class="card-body" style="padding:0;">
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>User</th><th>Slot</th><th>Vehicle</th><th>Start</th><th>End</th><th>Cost</th><th>Payment</th><th>Status</th><th>Action</th></tr></thead>
+              <tbody id="bookingTable"><tr><td colspan="9" class="text-center" style="padding:24px;color:var(--text-muted);">Loading...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- Add Slot Modal -->
+<div class="modal-overlay" id="addSlotModal">
+  <div class="modal">
+    <h3>➕ Add New Slot</h3>
+    <div id="addMsg"></div>
+    <div class="form-group">
+      <label class="form-label">Slot Number *</label>
+      <input type="text" id="newSlotNum" class="form-control" placeholder="e.g. D1" style="text-transform:uppercase;">
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Location *</label>
+        <input type="text" id="newSlotLoc" class="form-control" placeholder="e.g. Zone D">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Vehicle Type *</label>
+        <select id="newSlotType" class="form-control">
+          <option value="">Select</option>
+          <option value="Car">🚗 Car</option>
+          <option value="Bike">🏍️ Bike</option>
+        </select>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-outline" onclick="closeModal('addSlotModal')">Cancel</button>
+      <button class="btn btn-primary" onclick="addSlot()">➕ Add Slot</button>
+    </div>
+  </div>
+</div>
+
+<!-- Edit Slot Modal -->
+<div class="modal-overlay" id="editSlotModal">
+  <div class="modal">
+    <h3>✏️ Edit Slot</h3>
+    <div id="editMsg"></div>
+    <input type="hidden" id="editSlotId">
+    <div class="form-group">
+      <label class="form-label">Location</label>
+      <input type="text" id="editSlotLoc" class="form-control">
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Vehicle Type</label>
+        <select id="editSlotType" class="form-control">
+          <option value="Car">🚗 Car</option>
+          <option value="Bike">🏍️ Bike</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Status</label>
+        <select id="editSlotStatus" class="form-control">
+          <option value="Available">✅ Available</option>
+          <option value="Occupied">🚫 Occupied</option>
+        </select>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-outline" onclick="closeModal('editSlotModal')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveSlot()">💾 Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Delete Confirm Modal -->
+<div class="modal-overlay" id="deleteModal">
+  <div class="modal">
+    <h3>🗑️ Delete Slot</h3>
+    <p style="color:var(--text-muted);font-size:14px;">Are you sure? This cannot be undone.</p>
+    <div class="modal-actions">
+      <button class="btn btn-outline" onclick="closeModal('deleteModal')">Cancel</button>
+      <button class="btn btn-danger" id="confirmDeleteBtn">Delete</button>
+    </div>
+  </div>
+</div>
+
+<script src="/js/app.js"></script>
+<script>
+  if (!requireAuth('admin')) throw '';
+  buildSidebar('admin');
+
+  // ── Load Stats ──────────────────────────────────────────────────────────
+  async function loadStats() {
+    const [slots, bookings] = await Promise.all([api('GET', '/slots'), api('GET', '/bookings')]);
+    document.getElementById('s-total').textContent = slots.length;
+    document.getElementById('s-avail').textContent = slots.filter(s => s.status === 'Available').length;
+    document.getElementById('s-occ').textContent   = slots.filter(s => s.status === 'Occupied').length;
+    document.getElementById('s-book').textContent  = bookings.filter(b => b.status === 'Active').length;
+  }
+
+  // ── Load Slots ──────────────────────────────────────────────────────────
+  async function loadSlots() {
+    const loc  = document.getElementById('slotSearch').value.trim();
+    const type = document.getElementById('slotTypeFilter').value;
+    let url = '/slots?';
+    if (loc)  url += `location=${encodeURIComponent(loc)}&`;
+    if (type) url += `vehicleType=${type}`;
+    try {
+      const slots = await api('GET', url);
+      document.getElementById('slotTable').innerHTML = slots.length
+        ? slots.map(s => `
+            <tr>
+              <td><strong>${s.slotNumber}</strong></td>
+              <td>${s.location}</td>
+              <td>${s.vehicleType === 'Car' ? '🚗' : '🏍️'} ${s.vehicleType}</td>
+              <td><span class="badge ${s.status==='Available'?'badge-success':'badge-danger'}">${s.status}</span></td>
+              <td>
+                <div class="flex gap-2">
+                  <button class="btn btn-sm btn-warning" onclick="openEdit('${s._id}','${s.location}','${s.vehicleType}','${s.status}')">✏️ Edit</button>
+                  <button class="btn btn-sm btn-danger"  onclick="askDelete('${s._id}')">🗑️ Delete</button>
+                </div>
+              </td>
+            </tr>`).join('')
+        : '<tr><td colspan="5" class="text-center" style="padding:24px;color:var(--text-muted);">No slots found</td></tr>';
+    } catch (err) { toast(err.message, 'error'); }
+  }
+
+  // ── Load Bookings ───────────────────────────────────────────────────────
+  async function loadBookings() {
+    try {
+      const bookings = await api('GET', '/bookings');
+      document.getElementById('bookingTable').innerHTML = bookings.length
+        ? bookings.map(b => `
+            <tr>
+              <td>${b.userId?.username || '—'}</td>
+              <td><strong>${b.slotId?.slotNumber||'—'}</strong></td>
+              <td>${b.vehicleNumber}</td>
+              <td style="font-size:12px;">${fmtDate(b.startTime)}</td>
+              <td style="font-size:12px;">${fmtDate(b.endTime)}</td>
+              <td>${fmtCost(b.totalCost)}</td>
+              <td><span class="badge ${b.paymentStatus==='Paid'?'badge-success':'badge-warning'}">${b.paymentStatus}</span></td>
+              <td><span class="badge ${b.status==='Active'?'badge-info':b.status==='Cancelled'?'badge-danger':'badge-secondary'}">${b.status}</span></td>
+              <td>${b.status==='Active'
+                ? `<button class="btn btn-sm btn-danger" onclick="cancelBooking('${b._id}')">✖ Cancel</button>`
+                : '—'}</td>
+            </tr>`).join('')
+        : '<tr><td colspan="9" class="text-center" style="padding:24px;color:var(--text-muted);">No bookings</td></tr>';
+    } catch (err) { toast(err.message, 'error'); }
+  }
+
+  // ── Add Slot ────────────────────────────────────────────────────────────
+  async function addSlot() {
+    const slotNumber  = document.getElementById('newSlotNum').value.trim().toUpperCase();
+    const location    = document.getElementById('newSlotLoc').value.trim();
+    const vehicleType = document.getElementById('newSlotType').value;
+    if (!slotNumber || !location || !vehicleType) {
+      document.getElementById('addMsg').innerHTML = `<div class="alert alert-danger">❌ All fields required</div>`;
+      return;
+    }
+    try {
+      await api('POST', '/admin/slots', { slotNumber, location, vehicleType });
+      closeModal('addSlotModal');
+      toast('Slot added! ✅', 'success');
+      loadSlots(); loadStats();
+    } catch (err) {
+      document.getElementById('addMsg').innerHTML = `<div class="alert alert-danger">❌ ${err.message}</div>`;
+    }
+  }
+
+  // ── Edit Slot ───────────────────────────────────────────────────────────
+  function openEdit(id, loc, type, status) {
+    document.getElementById('editSlotId').value = id;
+    document.getElementById('editSlotLoc').value = loc;
+    document.getElementById('editSlotType').value = type;
+    document.getElementById('editSlotStatus').value = status;
+    document.getElementById('editMsg').innerHTML = '';
+    openModal('editSlotModal');
+  }
+
+  async function saveSlot() {
+    const id     = document.getElementById('editSlotId').value;
+    const location    = document.getElementById('editSlotLoc').value.trim();
+    const vehicleType = document.getElementById('editSlotType').value;
+    const status      = document.getElementById('editSlotStatus').value;
+    try {
+      await api('PUT', `/admin/slots/${id}`, { location, vehicleType, status });
+      closeModal('editSlotModal');
+      toast('Slot updated! ✅', 'success');
+      loadSlots(); loadStats();
+    } catch (err) {
+      document.getElementById('editMsg').innerHTML = `<div class="alert alert-danger">❌ ${err.message}</div>`;
+    }
+  }
+
+  // ── Delete Slot ─────────────────────────────────────────────────────────
+  let deleteId = null;
+  function askDelete(id) { deleteId = id; openModal('deleteModal'); }
+
+  document.getElementById('confirmDeleteBtn').addEventListener('click', async () => {
+    try {
+      await api('DELETE', `/admin/slots/${deleteId}`);
+      closeModal('deleteModal');
+      toast('Slot deleted.', 'info');
+      loadSlots(); loadStats();
+    } catch (err) { toast(err.message, 'error'); }
+  });
+
+  // ── Cancel Booking ──────────────────────────────────────────────────────
+  async function cancelBooking(id) {
+    if (!confirm('Cancel this booking?')) return;
+    try {
+      await api('DELETE', `/bookings/${id}`);
+      toast('Booking cancelled.', 'info');
+      loadBookings(); loadStats(); loadSlots();
+    } catch (err) { toast(err.message, 'error'); }
+  }
+
+  // Init
+  Promise.all([loadStats(), loadSlots(), loadBookings()]).catch(err => toast(err.message, 'error'));
+</script>
+</body>
+</html>
